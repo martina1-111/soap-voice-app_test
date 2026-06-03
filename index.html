@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>音声入力SOAPノート</title>
+  <meta name="description" content="Web Speech APIを用いた音声認識と、キーワード判定によるSOAPカルテ（S/O/A/P）の自動分類・整理ツール">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <header>
+      <h1 id="app-title">音声入力SOAPノート</h1>
+      <p id="app-subtitle">音声をテキストに変換し、キーワードに基づいてSOAP形式へ自動的に振り分けます。</p>
+    </header>
+
+    <main style="display: flex; flex-direction: column; gap: 2rem;">
+      <!-- 音声入力・編集コントロールカード -->
+      <section class="card controls-card" aria-labelledby="controls-title">
+        <h2 id="controls-title" style="display: none;">音声入力コントロール</h2>
+        
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+          <div class="button-group">
+            <button id="btn-start" class="btn-start" aria-label="録音を開始する">
+              <svg class="icon" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+              </svg>
+              <span>録音開始</span>
+            </button>
+            <button id="btn-stop" class="btn-stop" disabled aria-label="録音を停止する">
+              <svg class="icon" viewBox="0 0 24 24" stroke="currentColor">
+                <rect x="5" y="5" width="14" height="14" rx="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>録音停止</span>
+            </button>
+          </div>
+
+          <div class="status-indicator">
+            <div id="status-dot" class="status-dot"></div>
+            <span id="status-text">待機中</span>
+          </div>
+        </div>
+
+        <!-- リアルタイム音声認識結果表示 -->
+        <div id="speech-live" class="speech-live-container" aria-live="polite">
+          <span style="color: var(--text-muted);">「録音開始」ボタンを押して話しかけてください。リアルタイムでここにテキストが表示されます。</span>
+        </div>
+
+        <!-- 編集用テキストエリア -->
+        <div class="text-editor-container">
+          <label for="text-input">認識されたテキスト（編集可能）</label>
+          <textarea id="text-input" placeholder="録音停止後、認識された全テキストがここに表示されます。直接編集や追記も可能です。"></textarea>
+        </div>
+
+        <div style="display: flex;">
+          <button id="btn-convert" class="btn-convert" aria-label="テキストをSOAP形式に変換する">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+            </svg>
+            <span>SOAP変換</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- SOAP振り分け結果表示セクション -->
+      <section class="soap-section" aria-labelledby="soap-results-title">
+        <h2 id="soap-results-title">SOAP振り分け結果</h2>
+        
+        <div class="soap-grid">
+          <!-- S: Subjective -->
+          <div class="soap-card s" id="card-s">
+            <div class="soap-card-header">
+              <span class="soap-title">S (Subjective: 主観的情報)</span>
+              <span class="soap-badge" aria-label="S">S</span>
+            </div>
+            <div class="soap-card-content">
+              <div id="list-s" class="soap-list">
+                <div class="soap-empty-msg">データがありません</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- O: Objective -->
+          <div class="soap-card o" id="card-o">
+            <div class="soap-card-header">
+              <span class="soap-title">O (Objective: 客観的情報)</span>
+              <span class="soap-badge" aria-label="O">O</span>
+            </div>
+            <div class="soap-card-content">
+              <div id="list-o" class="soap-list">
+                <div class="soap-empty-msg">データがありません</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- A: Assessment -->
+          <div class="soap-card a" id="card-a">
+            <div class="soap-card-header">
+              <span class="soap-title">A (Assessment: 評価・分析)</span>
+              <span class="soap-badge" aria-label="A">A</span>
+            </div>
+            <div class="soap-card-content">
+              <div id="list-a" class="soap-list">
+                <div class="soap-empty-msg">データがありません</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- P: Plan -->
+          <div class="soap-card p" id="card-p">
+            <div class="soap-card-header">
+              <span class="soap-title">P (Plan: 治療・介入計画)</span>
+              <span class="soap-badge" aria-label="P">P</span>
+            </div>
+            <div class="soap-card-content">
+              <div id="list-p" class="soap-list">
+                <div class="soap-empty-msg">データがありません</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Unclassified -->
+          <div class="soap-card unclassified" id="card-u">
+            <div class="soap-card-header">
+              <span class="soap-title">未分類の記述</span>
+              <span class="soap-badge" aria-label="未分類">-</span>
+            </div>
+            <div class="soap-card-content">
+              <div id="list-u" class="soap-list">
+                <div class="soap-empty-msg">データがありません</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
